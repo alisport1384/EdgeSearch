@@ -6,12 +6,16 @@ Do not add tests or run local end-to-end checks. Use `bun run check` for static 
 
 ## Implementation
 
-- Each engine has its own adapter in `src/engines/`. Engines run concurrently with the incoming request's abort signal and no application-level timeout.
-- All outbound requests use `fetch` from `src/fetch.ts`, which wraps `@pixel/socket-fetch` over `cloudflare:sockets`. The only exception is Yep, whose API is behind Cloudflare and uses the global `fetch`. The socket client is HTTP/1.1-only, cannot reach hosts behind Cloudflare, and bypasses `global_fetch_strictly_public`.
+- Each engine has its own adapter in `src/engines/`. Engines run concurrently with the incoming request's abort signal and an 8-second timeout each, set in `src/search.ts`.
+- All outbound requests use `fetch` from `src/fetch.ts`, which wraps `@pixel/socket-fetch` over `cloudflare:sockets`. The exceptions are Yep, whose API is behind Cloudflare, and DuckDuckGo's Lite frontend, which is challenged less often over the global `fetch`; both use the global `fetch`. The socket client is HTTP/1.1-only, cannot reach hosts behind Cloudflare, and bypasses `global_fetch_strictly_public`.
 - HTML engines use HTMLRewriter directly. Google CSE parses JSONP. Results are deduplicated and ranked with reciprocal-rank fusion; titles and snippets are not truncated, and merged results have no count limit.
+- `defaultEngineNames` in `src/engines/index.ts` lists the engines that run without an `engines` parameter. Brave (HTTP 429) and Yep (HTTP 403) are left out because they reject requests from Workers.
+- DuckDuckGo posts the no-JS form to Lite and falls back to the html frontend. Without the `Sec-Fetch-*` headers every request gets a CAPTCHA.
+- From datacenter IPs, Bing can return another search's results with HTTP 200. Its adapter rejects pages whose results do not contain the query words. Judge engine changes by relevance, not result count.
+- `placement.region` in `wrangler.jsonc` decides which engines answer. Compare regions on a deployed Worker before changing it.
 - Google CSE uses SearXNG's public Blackle CSE ID, not the official API. Bootstrap tokens are cached in memory for one hour per isolate; cold or expired caches require an extra request. Availability depends on that third-party configuration.
 - Search is first-page-only and English/US-oriented. There is no pagination, image search, answer generation, or destination-page fetching. Provider blocking and markup changes can break adapters.
-- Partial failures preserve successful engines' results and report exception messages. Empty results are successful responses, not parser errors.
+- Partial failures preserve successful engines' results and report exception messages. An empty result is a successful response, but it is listed in `engine_errors` when other engines found results, because blocked engines and broken selectors look the same.
 - The project targets Workers Free with no database or paid bindings. Deployed CPU usage and provider availability need verification; local behavior does not establish either.
 - The static GUI must not contain private credentials. Restrict deployment access externally if authentication is needed.
 

@@ -33,10 +33,28 @@ export function mergeResults(groups: { engine: EngineName; results: EngineResult
 	return [...merged.values()].sort((a, b) => b.score - a.score).map(({ result }) => result);
 }
 
+const engineTimeoutMs = 8_000;
+
+// One stalled engine must not hold back the others' results.
+async function searchWithTimeout(engine: EngineName, query: string, signal: AbortSignal): Promise<EngineResult[]> {
+	const timeout = AbortSignal.timeout(engineTimeoutMs);
+	const combined = AbortSignal.any([signal, timeout]);
+	const aborted = new Promise<never>((_, reject) => {
+		combined.addEventListener('abort', () => reject(combined.reason), { once: true });
+	});
+	try {
+		return await Promise.race([searchEngine(engine, query, combined), aborted]);
+	} catch (error) {
+		signal.throwIfAborted();
+		if (timeout.aborted) throw new Error(`no response within ${engineTimeoutMs / 1000} seconds`);
+		throw error;
+	}
+}
+
 export async function search(query: string, engines: EngineName[], signal: AbortSignal) {
 	const outcomes = await Promise.all(engines.map(async (engine) => {
 		try {
-			return { engine, results: await searchEngine(engine, query, signal) };
+			return { engine, results: await searchWithTimeout(engine, query, signal) };
 		} catch (error) {
 			signal.throwIfAborted();
 			return { engine, error: error instanceof Error ? error.message : String(error) };
@@ -44,6 +62,12 @@ export async function search(query: string, engines: EngineName[], signal: Abort
 	}));
 	const successful = outcomes.flatMap((outcome) => outcome.results ? [{ engine: outcome.engine, results: outcome.results }] : []);
 	const errors = outcomes.filter((outcome) => outcome.error !== undefined).map(({ engine, error }) => ({ engine, error }));
+	// Blocked engines and broken parsers can look like a successful empty page, so report them when others found results.
+	if (successful.some(({ results }) => results.length)) {
+		for (const { engine, results } of successful) {
+			if (!results.length) errors.push({ engine, error: 'returned no results although other engines did' });
+		}
+	}
 	return {
 		status: successful.length ? 200 : 502,
 		body: {

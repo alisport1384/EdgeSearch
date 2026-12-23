@@ -15,6 +15,22 @@ function destination(href: string): string {
 	return url.href;
 }
 
+const normalize = (text: string) => text.normalize('NFKC').toLowerCase().replaceAll('ي', 'ی').replaceAll('ك', 'ک');
+
+// To some datacenter IPs, Bing answers with another search's results instead of an error.
+function answersQuery(query: string, results: EngineResult[]): boolean {
+	// Words cannot be told apart by spaces in these scripts.
+	if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Khmer}\p{Script=Lao}\p{Script=Myanmar}]/u.test(query)) return true;
+	const words = new Set(normalize(query).match(/[\p{L}\p{M}\p{N}]{3,}/gu));
+	if (!words.size) return true;
+	const needed = Math.min(2, Math.ceil(words.size / 2));
+	const related = results.filter(({ title, url, snippets }) => {
+		const text = normalize([title, url, ...snippets].join(' '));
+		return [...words].filter((word) => text.includes(word)).length >= needed;
+	});
+	return related.length >= results.length / 2;
+}
+
 async function search(query: string, signal: AbortSignal): Promise<EngineResult[]> {
 	const response = await fetch(`https://www.bing.com/search?${new URLSearchParams({ q: query, setlang: 'en', adlt: 'off' })}`, {
 		headers, signal, redirect: 'manual',
@@ -63,6 +79,7 @@ async function search(query: string, signal: AbortSignal): Promise<EngineResult[
 	}
 	await rewriter.transform(response).body!.pipeTo(new WritableStream({ write() {} }));
 	if (blocked) throw new Error(`Bing search: CAPTCHA detected (HTTP ${response.status})`);
+	if (!answersQuery(query, results)) throw new Error('Bing search: results do not match the query');
 	return results;
 }
 

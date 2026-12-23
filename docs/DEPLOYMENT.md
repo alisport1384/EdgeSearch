@@ -5,15 +5,15 @@
 - پنل: https://edgesearch-test-23568913.qwen-rag.workers.dev/
 - نام Worker آزمایشی: `edgesearch-test-23568913`
 - آدرس پایه: `https://edgesearch-test-23568913.qwen-rag.workers.dev`
-- زیرساخت: Cloudflare Workers؛ ماژول اصلی `deployed/worker.mjs`، ماژول موتور `deployed/engine.mjs`، compatibility date `2026-09-16` و flags `global_fetch_strictly_public`, `enable_request_signal`.
+- زیرساخت: Cloudflare Workers؛ ساخته‌شده از `src/` و `public/` با Wrangler، compatibility date `2026-09-16` و flags `global_fetch_strictly_public`, `enable_request_signal`، و `placement.region` برابر `aws:eu-west-3`.
 
-این نسخه با پیکربندی ماژول‌های بالا منتشر شده است؛ اسناد این مخزن به معنای استقرار خودکار تغییرات آینده نیستند. شناسه‌ها و کلیدهای حساب در مخزن نگهداری نشده‌اند.
+اسناد این مخزن به معنای استقرار خودکار تغییرات آینده نیستند. شناسه‌ها و کلیدهای حساب در مخزن نگهداری نشده‌اند.
 
 ## API موجود
 
 ```text
 GET /api/v1/search?q=<عبارت>
-GET /api/v1/search?q=<عبارت>&engines=bing,google_cse,yandex
+GET /api/v1/search?q=<عبارت>&engines=duckduckgo,google_cse,yandex
 ```
 
 مثال:
@@ -29,6 +29,16 @@ curl -G 'https://edgesearch-test-23568913.qwen-rag.workers.dev/api/v1/search' \
 
 ## استقرار مجدد
 
-راهنمای اولیه در [README](../README.md) و [مستند بالادستی](UPSTREAM.md) است. پیش از هر انتشار، هویت حساب، پلن، مقصد و نام Worker را بررسی کنید تا برنامهٔ دیگری بازنویسی نشود. `wrangler.jsonc` فایل اصلی بالادستی است و نام `edgesearch` دارد، نه نام Worker آزمایشی؛ انتشار مستقیم آن لزوماً همان نسخه یا همان آدرس را به‌روزرسانی نمی‌کند.
+راهنمای اولیه در [README](../README.md) و [مستند بالادستی](UPSTREAM.md) است. پیش از هر انتشار، هویت حساب، پلن، مقصد و نام Worker را بررسی کنید تا برنامهٔ دیگری بازنویسی نشود. `wrangler.jsonc` فایل اصلی بالادستی است و نام `edgesearch` دارد، نه نام Worker آزمایشی. برای به‌روزرسانی همین آدرس آزمایشی، نام را صریح بدهید:
+
+```bash
+bunx wrangler deploy --name edgesearch-test-23568913
+```
+
+برگشت به نسخهٔ پیش از ۲۰۲۶-۱۲-۲۳:
+
+```bash
+bunx wrangler rollback 86e2a809-2dca-4a70-b15a-2affeb045a84 --name edgesearch-test-23568913
+```
 
 هیچ توکن Cloudflare یا GitHub نباید داخل سورس، خروجی برنامه یا commit ثبت شود. Worker عمومی را فقط با درک خطر مصرف دیگران منتشر کنید.

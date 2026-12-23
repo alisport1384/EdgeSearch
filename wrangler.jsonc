@@ -20,12 +20,16 @@
 	"observability": {
 		"enabled": true
 	},
-	"upload_source_maps": true
+	"upload_source_maps": true,
 	/**
-	 * Smart Placement
-	 * https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement
+	 * Search engines answer or block a request depending on the data center it leaves from.
+	 * DuckDuckGo answered most often from this region when it was chosen on 2026-12-23;
+	 * the rate fell later that day, see docs/VERIFICATION.md.
+	 * https://developers.cloudflare.com/workers/configuration/placement/
 	 */
-	// "placement": {  "mode": "smart" }
+	"placement": {
+		"region": "aws:eu-west-3"
+	}
 	/**
 	 * Bindings
 	 * Bindings allow your Worker to interact with resources on the Cloudflare Developer Platform, including

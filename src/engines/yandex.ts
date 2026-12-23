@@ -18,7 +18,7 @@ async function search(query: string, signal: AbortSignal): Promise<EngineResult[
 	const results: EngineResult[] = [];
 	let current: { title: string; href: string; snippet: string } | undefined;
 	const rewriter = new HTMLRewriter()
-		.on('li.serp-item', {
+		.on('li.b-serp-item', {
 			element(element) {
 				const parent = current;
 				const item = { title: '', href: '', snippet: '' };
@@ -33,19 +33,19 @@ async function search(query: string, signal: AbortSignal): Promise<EngineResult[
 				});
 			},
 		})
-		.on('li.serp-item a.b-serp-item__title-link', {
+		.on('li.b-serp-item a.b-serp-item__title-link', {
 			element(element) {
 				if (current) current.href = element.getAttribute('href') ?? '';
 			},
 		})
-		.on('li.serp-item h3.b-serp-item__title > a.b-serp-item__title-link > span', {
+		.on('li.b-serp-item h3.b-serp-item__title > a.b-serp-item__title-link > span', {
 			text(chunk) { if (current) current.title += chunk.text; },
 		})
-		.on('li.serp-item div.b-serp-item__content div.b-serp-item__text', {
+		.on('li.b-serp-item div.b-serp-item__content div.b-serp-item__text', {
 			text(chunk) { if (current) current.snippet += chunk.text; },
 		});
 	await rewriter.transform(response).body!.pipeTo(new WritableStream({ write() {} }), { signal });
 	return results;
 }
 
-export const yandex: Engine = { weight: 1, search };
+export const yandex: Engine = { weight: 0.6, search };
